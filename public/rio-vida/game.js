@@ -8,15 +8,15 @@ import { RenderPass } from './lib/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './lib/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './lib/jsm/postprocessing/OutputPass.js';
 import * as WD from './js/world.js';
-import { ASSETS, prepareClips, Human, Car, CAR_TYPES, LIGHT_MATS, ENV_MATS } from './js/entities.js';
+import { ASSETS, prepareClips, Human, Car, CAR_TYPES, LIGHT_MATS, ENV_MATS, MEN, WOMEN, PEOPLE } from './js/entities.js';
 import { Audio } from './js/audio.js';
 
 const { XS, ZS, LANE, WALK, H, POI, collide } = WD;
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const QUALS = {
-  baixo: { low: true, pr: 1, shadow: false, bloom: false, peds: 9, traffic: 10, favela: 230, trees: 260, cops: 3, aa: false, fog: 0.0016 },
-  alto: { low: false, pr: Math.min(window.devicePixelRatio || 1, 1.6), shadow: true, bloom: true, peds: 18, traffic: 20, favela: 460, trees: 650, cops: 5, aa: true, fog: 0.0011 },
+  baixo: { low: true, pr: Math.min(window.devicePixelRatio || 1, 1.75), shadow: false, bloom: false, peds: 16, traffic: 10, favela: 230, trees: 260, cops: 3, aa: true, fog: 0.0016 },
+  alto: { low: false, pr: Math.min(window.devicePixelRatio || 1, 2), shadow: true, bloom: true, peds: 30, traffic: 20, favela: 460, trees: 650, cops: 5, aa: true, fog: 0.0011 },
 };
 let qKey = localStorage.getItem('rv_q') || (isTouch ? 'baixo' : 'alto'); if (!QUALS[qKey]) qKey = 'baixo';
 const Q = QUALS[qKey]; $('qLbl').textContent = qKey === 'alto' ? 'Alto' : 'Leve';
@@ -151,7 +151,7 @@ marker.add(beam, ring); marker.visible = false; scene.add(marker);
 
 // ---------- carregamento ----------
 async function load() {
-  const loader = new GLTFLoader(); const draco = new DRACOLoader(); draco.setDecoderPath('lib/draco/'); loader.setDRACOLoader(draco); const files = [['Soldier', 'models/Soldier.glb'], ['Xbot', 'models/Xbot.glb'], ['Michelle', 'models/Michelle.glb'], ['ferrari', 'models/ferrari.glb']];
+  const loader = new GLTFLoader(); const draco = new DRACOLoader(); draco.setDecoderPath('lib/draco/'); loader.setDRACOLoader(draco); const files = [['Michelle', 'models/Michelle.glb'], ['ferrari', 'models/ferrari.glb']].concat(PEOPLE.map((p) => [p, 'models/people/' + p + '.glb']));
   const prog = {}; const upd = () => { const v = Object.values(prog); $('lb').style.width = (v.reduce((a, b) => a + b, 0) / files.length * 80) + '%'; };
   await Promise.all(files.map(([k, url]) => new Promise((res) => {
     loader.load(url, (g) => { ASSETS[k] = g; prog[k] = 1; upd(); res(); }, (e) => { if (e.total) { prog[k] = e.loaded / e.total; upd(); } }, (err) => { console.warn('falhou', url, err); prog[k] = 1; res(); });
@@ -179,10 +179,9 @@ async function load() {
 // ---------- pedestres ----------
 function corner(i, j, a, b) { return new THREE.Vector3(XS[i] + a * WALK, 0, ZS[j] + b * WALK); }
 function makePed() {
-  const r = Math.random(); const kind = r < 0.5 ? 'Michelle' : r < 0.85 ? 'Xbot' : 'Soldier';
-  const tint = kind === 'Xbot' ? pickR(['#ff6b6b', '#ffd166', '#06d6a0', '#118ab2', '#f78c6b', '#c77dff', '#ffffff', '#8d99ae']) : kind === 'Michelle' ? pickR(['#ffffff', '#ffe8d6', '#d8f3dc', '#ffd6e0', '#e0e7ff', '#c9b79c']) : '#ffffff';
-  const h = new Human(scene, kind, tint, Q.shadow && !Q.low);
-  const p = { h, n: null, tgt: null, state: 'walk', t: 0, sp: rand(1.25, 1.6) };
+  const kind = pickR(PEOPLE.filter((k) => ASSETS[k]));
+  const h = new Human(scene, kind, null, Q.shadow && !Q.low);
+  const p = { h, n: null, tgt: null, state: 'walk', t: 0, sp: rand(1.2, 1.5) };
   placePed(p, true); return p;
 }
 function placePed(p, anywhere) {
@@ -192,7 +191,7 @@ function placePed(p, anywhere) {
     if (anywhere && !P.h) { p.n = n; break; }
     if (d > 45 && d < 150) { p.n = n; break; }
   }
-  if (!p.n) p.n = { i: 5, j: 3, a: 1, b: 1 };
+  if (!p.n) { const ci = clamp(Math.round((P.pos.x - XS[0]) / 80) + Math.floor(rand(-1, 2)), 0, XS.length - 1), cj = clamp(Math.round((P.pos.z - ZS[0]) / 80) + Math.floor(rand(-1, 2)), 0, ZS.length - 1); p.n = { i: ci, j: cj, a: Math.random() < .5 ? -1 : 1, b: Math.random() < .5 ? -1 : 1 }; }
   p.h.pos.copy(corner(p.n.i, p.n.j, p.n.a, p.n.b)); p.h.revive(); p.state = 'walk'; p.t = 0; p.suspect = false; pedNext(p);
 }
 function pedNext(p, awayFrom) {
@@ -211,11 +210,11 @@ function updatePeds(dt) {
   for (const p of peds) {
     const h = p.h; const dist = d2(h.pos, P.pos);
     if (p.state === 'down') { p.t -= dt; h.update(dt, false); if (p.t <= 0 && dist > 40) placePed(p); continue; }
-    if (dist > 175) { placePed(p); continue; }
+    if (dist > 175) { if (WD.cityMask(P.pos.x, P.pos.z) > 0.3 || dist > 600) placePed(p); else { h.update(dt, false); } continue; }
     if (crowd && dist < 70 && p.state !== 'flee') {
       const ang = (peds.indexOf(p) / peds.length) * Math.PI * 2; const tx = crowd.x + Math.sin(ang + 1) * 6, tz = crowd.z + Math.cos(ang + 1) * 6;
       const dx = tx - h.pos.x, dz = tz - h.pos.z, m = Math.hypot(dx, dz);
-      if (m > 0.6) { h.pos.x += dx / m * 3 * dt; h.pos.z += dz / m * 3 * dt; h.yaw = Math.atan2(dx, dz); h.play('run'); } else { h.yaw = Math.atan2(crowd.x - h.pos.x, crowd.z - h.pos.z); h.play('idle'); }
+      if (m > 0.6) { h.pos.x += dx / m * 3 * dt; h.pos.z += dz / m * 3 * dt; h.yaw = Math.atan2(dx, dz); h.play('run'); } else { h.yaw = Math.atan2(crowd.x - h.pos.x, crowd.z - h.pos.z); h.play(Math.sin(gtime * 0.7 + peds.indexOf(p)) > 0.3 ? 'cheer' : 'idle'); }
     } else {
       if (p.state === 'flee') { p.t -= dt; if (p.t <= 0) p.state = 'walk'; }
       const sp = p.state === 'flee' ? 4.8 : p.sp; const dx = p.tgt.x - h.pos.x, dz = p.tgt.z - h.pos.z, m = Math.hypot(dx, dz);
@@ -303,7 +302,7 @@ function updateCars(dt) {
 // ---------- jogador ----------
 function spawnPlayer() {
   if (P.h) P.h.dispose(scene);
-  P.h = new Human(scene, S.gender === 'f' ? 'Michelle' : 'Soldier', null, Q.shadow);
+  P.h = new Human(scene, S.skin && ASSETS[S.skin] ? S.skin : (S.gender === 'f' ? 'emma_casual' : 'carlos_casual'), null, Q.shadow);
   const st = S.pos ? new THREE.Vector3(S.pos[0], 0, S.pos[1]) : POI[C().start].clone();
   P.pos = P.h.pos; P.pos.set(st.x, H(st.x, st.z), st.z); P.car = null; P.yaw = 0;
   camYaw = 0; camera.position.set(st.x, 10, st.z - 10);
@@ -344,7 +343,7 @@ function updateFoot(dt) {
   const g = H(P.pos.x, P.pos.z);
   if (IN.jump && P.pos.y <= g + 0.05) { P.vy = 5.2; } IN.jump = false;
   P.vy -= 16 * dt; P.pos.y += P.vy * dt; if (P.pos.y < g) { P.pos.y = g; P.vy = 0; }
-  P.h.yaw = P.yaw; P.h.play(sp > 3.5 ? 'run' : sp > 0.1 ? 'walk' : 'idle'); P.h.update(dt);
+  P.h.yaw = P.yaw; P.h.play(sp > 3.5 ? 'run' : sp > 0.1 ? 'walk' : (M && M.tipo === 'discurso' && M.stage === 1 ? 'talk' : 'idle')); P.h.update(dt);
   // cutucar pedestres
   for (const p of peds) if (p.state !== 'down' && d2(p.h.pos, P.pos) < 0.8) { const dx = p.h.pos.x - P.pos.x, dz = p.h.pos.z - P.pos.z; const m = Math.hypot(dx, dz) || 1; p.h.pos.x += dx / m * 0.05; p.h.pos.z += dz / m * 0.05; }
   // ação
@@ -444,7 +443,7 @@ function newMission(spec) {
   const m = { tipo: spec.tipo, titulo: spec.titulo, fala: spec.fala || '', stage: 0, t: 0, reward: spec.reward || 500, xp: spec.xp || 90, text: '', from: spec.local, to: spec.local2 };
   const tp = m.tipo;
   if (tp === 'ir') { m.from = poiOr(m.from); m.tgt = POI[m.from]; m.text = `Vá até: ${m.from}`; }
-  else if (tp === 'corrida') { m.tgt = randCorner(90, 300); m.text = 'Passageiro esperando. Pegue um carro e vá buscar.'; m.pax = new Human(scene, Math.random() < .5 ? 'Michelle' : 'Xbot', '#ffd6a5', false); m.pax.pos.copy(m.tgt); m.pax.yaw = Math.random() * 6; }
+  else if (tp === 'corrida') { m.tgt = randCorner(90, 300); m.text = 'Passageiro esperando. Pegue um carro e vá buscar.'; m.pax = new Human(scene, pickR(PEOPLE), null, false); m.pax.pos.copy(m.tgt); m.pax.yaw = Math.random() * 6; }
   else if (tp === 'entrega') { m.from = poiOr(m.from); m.to = poiOr(m.to, pickR(LUG().filter((k) => k !== m.from))); if (m.to === m.from) m.to = pickR(LUG().filter((k) => k !== m.from)); m.tgt = POI[m.from]; m.text = `Pegue a encomenda em: ${m.from}`; }
   else if (tp === 'perseguir') { const c = new Car(scene, pickR(['sedan', 'suv', 'fusca']), '#20232a', !Q.low); c.ai = 'suspect'; c.cruise = 24; c.suspect = true; c.hp = 90; spawnOnLane(c, 70, 160) || spawnOnLane(c, 30, 400); cars.push(c); m.car = c; m.text = 'Alcance o veículo marcado e encoste nele (ou pare o motor dele).'; m.hold = 0; }
   else if (tp === 'patrulha') { m.pts = [randCorner(80, 250), randCorner(100, 350), randCorner(100, 350)]; m.tgt = m.pts[0]; m.text = 'Patrulha: ponto 1 de 3.'; }
@@ -574,11 +573,13 @@ function showRadio() { const r = $('radio'); r.textContent = '📻 ' + Audio.STA
 function save() { try { S.pos = [P.pos.x, P.pos.z]; localStorage.setItem('rv_save', JSON.stringify(S)); } catch (e) { } }
 
 // ---------- menus ----------
-let pickCareer = 'cidadao', pickGender = 'm', changing = false;
+let pickCareer = 'cidadao', pickGender = 'm', pickSkin = 'carlos_casual', changing = false;
 function showCareer(change) {
   changing = change; paused = true; $('sCareer').classList.remove('hide'); const g = $('careers'); g.innerHTML = '';
   const gen = document.createElement('div'); gen.style.cssText = 'grid-column:1/-1;display:flex;gap:10px;justify-content:center';
-  [['m', '🧔 Homem'], ['f', '👩 Mulher']].forEach(([k, l]) => { const b = document.createElement('div'); b.className = 'card' + (pickGender === k ? ' sel' : ''); b.innerHTML = `<b>${l}</b>`; b.style.flex = '1'; b.onclick = () => { pickGender = k; showCareer(change); }; gen.appendChild(b); });
+  gen.style.flexWrap = 'wrap';
+  const NOMES = { carlos_casual: 'Carlos', andre_casual: 'André', ethan_casual: 'Thiago', leo_smart: 'Léo', emma_casual: 'Bia', hannah_casual: 'Ana', mei_casual: 'Mei', priya_casual: 'Jaque' };
+  PEOPLE.forEach((k) => { const b = document.createElement('div'); b.className = 'card' + (pickSkin === k ? ' sel' : ''); b.innerHTML = `<b>${WOMEN.includes(k) ? '👩' : '🧔'} ${NOMES[k]}</b>`; b.style.cssText = 'flex:1;min-width:90px;padding:8px;text-align:center'; b.onclick = () => { pickSkin = k; pickGender = WOMEN.includes(k) ? 'f' : 'm'; showCareer(change); }; gen.appendChild(b); });
   if (!change) g.appendChild(gen);
   for (const [k, c] of Object.entries(CAREERS)) { const d = document.createElement('div'); d.className = 'card' + (pickCareer === k ? ' sel' : ''); d.innerHTML = `<b>${c.icon} ${c.nome}</b><span>${c.desc}</span>${change ? `<br><small>Seu cargo: ${rankName(k)}</small>` : ''}`; d.onclick = () => { pickCareer = k; showCareer(change); }; g.appendChild(d); }
   $('pname').style.display = change ? 'none' : ''; $('story0').style.display = change ? 'none' : ''; $('story0').previousElementSibling.style.display = change ? 'none' : '';
@@ -589,7 +590,7 @@ $('bCont').onclick = () => { Audio.init(); Audio.resume(); try { S = { ...defaul
 $('bStart').onclick = () => {
   $('sCareer').classList.add('hide');
   if (changing) { if (M) failMission('Você mudou de vida.'); S.career = pickCareer; paused = false; toast('NOVA VIDA: ' + C().nome.toUpperCase()); sub(`Agora você é ${rankName()}.`, 4); nextMissionAt = gtime + 3; return; }
-  S = defaultState(); S.career = pickCareer; S.gender = pickGender; S.name = ($('pname').value.trim() || (pickGender === 'f' ? 'Rafa' : 'Zé')).slice(0, 20);
+  S = defaultState(); S.career = pickCareer; S.gender = pickGender; S.skin = pickSkin; S.name = ($('pname').value.trim() || (pickGender === 'f' ? 'Rafa' : 'Zé')).slice(0, 20);
   const s0 = $('story0').value.trim(); if (s0) S.story.push({ q: 'u', t: s0 });
   startGame();
 };

@@ -5,43 +5,37 @@ import { RoundedBoxGeometry } from '../lib/jsm/geometries/RoundedBoxGeometry.js'
 import { H } from './world.js';
 
 export const ASSETS = {}; // preenchido pelo carregador
-const FACE = { Soldier: Math.PI, Xbot: 0, Michelle: 0 };
-const HEIGHT = { Soldier: 1.8, Xbot: 1.78, Michelle: 1.68 };
-
-function stripRoot(clip) { const c = clip.clone(); c.tracks = c.tracks.filter((t) => !/Hips\.position|Eye/.test(t.name)); return c; }
-let CLIPS = null; const SCALE = {};
-function measureScale(kind, model) {
-  if (SCALE[kind]) return SCALE[kind];
-  model.updateMatrixWorld(true); let mn = 1e9, mx = -1e9; const v = new THREE.Vector3();
-  model.traverse((o) => { if (o.isBone) { o.getWorldPosition(v); mn = Math.min(mn, v.y); mx = Math.max(mx, v.y); } });
-  const hh = (mx - mn) / 0.94; SCALE[kind] = (hh > 0.05 && hh < 1e5) ? HEIGHT[kind] / hh : 1; return SCALE[kind];
-}
+export const MEN = ['carlos_casual', 'andre_casual', 'ethan_casual', 'leo_smart'];
+export const WOMEN = ['emma_casual', 'hannah_casual', 'mei_casual', 'priya_casual'];
+export const PEOPLE = MEN.concat(WOMEN);
+const FACE = { Michelle: 0 };
+let CLIPS = null;
+function noEyes(clip) { const c = clip.clone(); c.tracks = c.tracks.filter((t) => !/Eye/.test(t.name)); return c; }
 export function prepareClips() {
-  const xb = ASSETS.Xbot.animations, so = ASSETS.Soldier.animations, mi = ASSETS.Michelle.animations;
-  const f = (arr, n) => arr.find((a) => a.name.toLowerCase() === n.toLowerCase());
-  CLIPS = {
-    Soldier: { idle: f(so, 'Idle'), walk: f(so, 'Walk'), run: f(so, 'Run') },
-    Xbot: { idle: f(xb, 'idle'), walk: f(xb, 'walk'), run: f(xb, 'run') },
-    Michelle: { idle: stripRoot(f(xb, 'idle')), walk: stripRoot(f(xb, 'walk')), run: stripRoot(f(xb, 'run')), samba: f(mi, 'SambaDance') },
-  };
+  const f = (arr, n) => (arr || []).find((a) => a.name.toLowerCase() === n.toLowerCase());
+  const pack = (src) => { const an = src ? src.animations : []; return { idle: f(an, 'Idle'), walk: f(an, 'Walk'), run: f(an, 'Walk'), talk: f(an, 'Talk'), cheer: f(an, 'Cheer') }; };
+  CLIPS = { m: pack(ASSETS.carlos_casual), f: pack(ASSETS.emma_casual) };
+  const mi = ASSETS.Michelle ? ASSETS.Michelle.animations : [];
+  CLIPS.Michelle = { idle: CLIPS.f.idle, walk: CLIPS.f.walk, run: CLIPS.f.walk, samba: f(mi, 'SambaDance') };
 }
-
 export class Human {
   constructor(scene, kind, tint, shadow) {
     this.kind = kind; this.root = new THREE.Group(); this.root.userData.human = this;
     const src = ASSETS[kind];
     this.model = SkeletonUtils.clone(src.scene);
-    this.model.rotation.y = FACE[kind];
-    this.model.scale.multiplyScalar(measureScale(kind, this.model));
+    this.model.rotation.y = FACE[kind] || 0;
+    this.gender = WOMEN.includes(kind) || kind === 'Michelle' ? 'f' : 'm';
     this.model.traverse((o) => {
       if (o.isMesh) {
         o.castShadow = !!shadow; o.frustumCulled = false;
         if (tint) { o.material = o.material.clone(); o.material.color.multiply(new THREE.Color(tint)); }
+        if (o.material && o.material.map) o.material.map.anisotropy = 4;
       }
     });
     this.root.add(this.model); scene.add(this.root);
     this.mixer = new THREE.AnimationMixer(this.model); this.actions = {};
-    for (const [k, clip] of Object.entries(CLIPS[kind])) if (clip) this.actions[k] = this.mixer.clipAction(clip);
+    for (const [k, clip] of Object.entries(kind === 'Michelle' ? CLIPS.Michelle : CLIPS[this.gender])) if (clip) this.actions[k] = this.mixer.clipAction(clip);
+    if (this.actions.run) { this.actions.run = this.mixer.clipAction(this.actions.run.getClip().clone()); this.actions.run.timeScale = 2.1; }
     this.cur = null; this.play('idle');
     this.pos = this.root.position; this.yaw = 0; this.down = 0; this.vy = 0;
   }
