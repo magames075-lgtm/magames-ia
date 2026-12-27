@@ -36,7 +36,7 @@ export class Human {
     this.mixer = new THREE.AnimationMixer(this.model); this.actions = {};
     for (const [k, clip] of Object.entries(kind === 'Michelle' ? CLIPS.Michelle : CLIPS[this.gender])) if (clip) this.actions[k] = this.mixer.clipAction(clip);
     if (this.actions.run) { this.actions.run = this.mixer.clipAction(this.actions.run.getClip().clone()); this.actions.run.timeScale = 2.1; }
-    this.cur = null; this.play('idle');
+    this.cur = null; this.play('idle', 0); if (this.actions.idle) this.actions.idle.time = Math.random() * 3; this.mixer.update(0.016); this.acc = 0; this.ry = 0;
     this.pos = this.root.position; this.yaw = 0; this.down = 0; this.vy = 0;
   }
   play(name, fade = 0.25) {
@@ -46,8 +46,10 @@ export class Human {
   knock() { this.down = 0.001; if (this.cur) this.cur.paused = true; }
   update(dt, animate = true) {
     if (this.down > 0) { this.down += dt; const t = Math.min(1, this.down / 0.45); this.model.rotation.x = -t * Math.PI / 2; this.model.position.y = t * 0.25; }
-    else if (animate) this.mixer.update(dt);
-    this.root.rotation.y = this.yaw;
+    else if (animate === true) { this.mixer.update(this.acc + dt); this.acc = 0; }
+    else { this.acc += dt; if (this.acc > 0.2) { this.mixer.update(this.acc); this.acc = 0; } }
+    this.ry += (((this.yaw - this.ry + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 7);
+    this.root.rotation.y = this.ry;
   }
   revive() { this.down = 0; this.model.rotation.x = 0; this.model.position.y = 0; if (this.cur) this.cur.paused = false; }
   dispose(scene) { scene.remove(this.root); }

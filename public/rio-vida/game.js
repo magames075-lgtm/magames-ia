@@ -223,9 +223,9 @@ function updatePeds(dt) {
       h.play(p.state === 'flee' ? 'run' : 'walk');
     }
     h.pos.y = H(h.pos.x, h.pos.z);
-    h.update(dt, dist < (Q.low ? 70 : 120));
+    h.update(dt, dist < (Q.low ? 90 : 150));
   }
-  for (const d of dancers) d.update(dt, d2(d.pos, P.pos) < 120);
+  for (const d of dancers) d.update(dt, d2(d.pos, P.pos) < 160);
 }
 function knockPed(p, byCar) { if (p.state === 'down') return; p.state = 'down'; p.t = 14; p.h.knock(); scare(p.h.pos, 30); if (byCar) Audio.crash(0.5); else Audio.punch(); }
 

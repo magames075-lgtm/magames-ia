@@ -1,4 +1,4 @@
-const V='rio-vida-v2';
+const V='rio-vida-v3';
 const HEAVY=/\/(lib|models)\//;
 self.addEventListener('install',e=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
