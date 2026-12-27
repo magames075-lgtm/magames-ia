@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0a1a">
+<title>VIDA LOKA RJ — Mundo Aberto</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hide{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none}
+#topR{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;text-align:right;text-shadow:0 2px 4px #000}
+#money{font-size:26px;font-weight:900;color:#7dff6a;letter-spacing:1px}
+#stars{font-size:22px;color:#444;letter-spacing:2px}
+#stars b{color:#ffd23a}
+#clock{font-size:14px;opacity:.85}
+#hpbar{width:160px;height:8px;background:#0008;border:1px solid #fff4;margin-top:4px;margin-left:auto;border-radius:4px;overflow:hidden}
+#hpbar i{display:block;height:100%;background:linear-gradient(90deg,#ff3b3b,#ff9b3b);width:100%}
+#career{font-size:13px;font-weight:700;margin-top:4px;color:#ffd23a}
+#mm{position:absolute;left:12px;bottom:12px;width:150px;height:150px;border-radius:50%;border:3px solid #ffffffaa;background:#0b1a22;box-shadow:0 4px 18px #000a}
+#mission{position:absolute;top:max(10px,env(safe-area-inset-top));left:12px;max-width:min(52vw,460px);background:#000a;border-left:4px solid #ffd23a;padding:8px 12px;border-radius:6px;font-size:14px;line-height:1.35}
+#mission b{color:#ffd23a;display:block;font-size:15px}
+#toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:30px;font-weight:900;text-align:center;text-shadow:0 3px 8px #000;color:#ffd23a;opacity:0;transition:opacity .3s}
+#sub{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);max-width:80vw;font-size:16px;background:#000b;padding:6px 14px;border-radius:6px;text-align:center;opacity:0;transition:opacity .3s}
+#speed{position:absolute;right:16px;bottom:200px;font-size:30px;font-weight:900;text-shadow:0 2px 6px #000}
+#radio{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);font-size:13px;background:#000a;padding:4px 12px;border-radius:12px;opacity:0;transition:opacity .4s}
+#hint{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);font-size:15px;background:#000c;padding:6px 14px;border-radius:8px;border:1px solid #ffd23a88}
+#topBtns{position:absolute;top:max(10px,env(safe-area-inset-top));right:190px;display:flex;gap:6px;pointer-events:auto}
+.tb{background:#000b;border:1px solid #fff5;color:#fff;font-size:13px;padding:7px 10px;border-radius:8px;font-weight:700}
+/* touch */
+#touch{position:fixed;inset:0;pointer-events:none}
+#joy{position:absolute;left:0;bottom:0;width:45%;height:60%;pointer-events:auto}
+#joyBase{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid #fff6;background:#fff1;display:none}
+#joyKnob{position:absolute;width:54px;height:54px;border-radius:50%;background:#fff8;left:33px;top:33px}
+#look{position:absolute;right:0;top:0;width:55%;height:100%;pointer-events:auto}
+.btn{position:absolute;border-radius:50%;background:#000a;border:2px solid #fff8;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;pointer-events:auto;text-align:center}
+.btn:active,.btn.on{background:#ffd23a;color:#000}
+#bAct{right:20px;bottom:150px;width:66px;height:66px}
+#bAtk{right:100px;bottom:40px;width:76px;height:76px;border-color:#ff5a5a}
+#bRun{right:20px;bottom:40px;width:76px;height:76px}
+#bBrk{right:190px;bottom:40px;width:66px;height:66px}
+#bJmp{right:100px;bottom:130px;width:58px;height:58px}
+/* menus */
+.scr{position:fixed;inset:0;background:radial-gradient(ellipse at 30% 20%,#2a1650 0%,#0b0a1a 60%,#000 100%);display:flex;flex-direction:column;align-items:center;justify-content:safe center;padding:20px;overflow:auto;z-index:20}
+.scr.glass{background:#000c;backdrop-filter:blur(6px)}
+h1{font-size:clamp(34px,8vw,72px);font-weight:900;letter-spacing:2px;background:linear-gradient(90deg,#ffd23a,#ff4fa3,#3ad2ff);-webkit-background-clip:text;background-clip:text;color:transparent;text-align:center;line-height:1}
+h2{font-size:22px;margin:10px 0;color:#ffd23a;text-align:center}
+.tag{opacity:.8;margin:8px 0 18px;text-align:center}
+.mb{pointer-events:auto;background:linear-gradient(90deg,#ff4fa3,#ff8a3a);border:0;color:#fff;font-size:18px;font-weight:900;padding:14px 30px;border-radius:12px;margin:6px;min-width:220px;box-shadow:0 6px 20px #ff4fa355}
+.mb.alt{background:#ffffff18;box-shadow:none;border:1px solid #fff4}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;width:min(900px,96vw);margin:10px 0}
+.card{background:#ffffff10;border:2px solid #ffffff22;border-radius:14px;padding:12px;cursor:pointer;text-align:left}
+.card.sel{border-color:#ffd23a;background:#ffd23a22}
+.card b{font-size:17px;display:block;margin-bottom:4px}
+.card span{font-size:13px;opacity:.8}
+textarea,input{width:min(700px,94vw);background:#0008;border:1px solid #fff4;color:#fff;border-radius:10px;padding:10px;font-size:15px;font-family:inherit;user-select:text;-webkit-user-select:text}
+textarea{height:110px;resize:none}
+#loadbar{width:min(420px,80vw);height:10px;background:#fff2;border-radius:6px;overflow:hidden;margin-top:18px}
+#loadbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23a,#ff4fa3)}
+#phone{position:fixed;right:12px;bottom:12px;width:min(340px,92vw);max-height:80vh;overflow:auto;background:#111827f2;border:2px solid #ffd23a;border-radius:20px;padding:14px;z-index:15}
+#phone h3{color:#ffd23a;margin-bottom:8px}
+#phone .mb{min-width:0;width:100%;font-size:15px;padding:10px;margin:4px 0}
+#story{font-size:13px;line-height:1.4;opacity:.9;max-height:140px;overflow:auto;background:#0006;padding:8px;border-radius:8px;margin:6px 0}
+small{opacity:.7}
+@media (max-height:520px){textarea{height:56px}.card{padding:8px}.card span{font-size:12px}h2{margin:4px 0}.mb{padding:10px 24px;font-size:16px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hide">
+  <div id="mission"><b id="mTitle">Bem-vindo ao Rio</b><span id="mText">Explore a cidade.</span></div>
+  <div id="radio"></div>
+  <div id="topBtns"><button class="tb" id="bPhone">📱 Celular</button><button class="tb" id="bRadio">📻</button></div>
+  <div id="topR"><div id="money">R$ 0</div><div id="stars"></div><div id="hpbar"><i id="hp"></i></div><div id="career"></div><div id="clock"></div></div>
+  <canvas id="mm" width="300" height="300"></canvas>
+  <div id="speed" class="hide">0 km/h</div>
+  <div id="hint" class="hide"></div>
+  <div id="toast"></div>
+  <div id="sub"></div>
+</div>
+
+<div id="touch" class="hide">
+  <div id="joy"><div id="joyBase"><div id="joyKnob"></div></div></div>
+  <div id="look"></div>
+  <div class="btn" id="bAct">ENTRAR<br>AÇÃO</div>
+  <div class="btn" id="bAtk">ATACAR</div>
+  <div class="btn" id="bRun">CORRER<br>ACELERAR</div>
+  <div class="btn" id="bBrk">FREIO<br>RÉ</div>
+  <div class="btn" id="bJmp">PULAR</div>
+</div>
+
+<div id="phone" class="hide">
+  <h3>📱 Celular</h3>
+  <div><small>Seu roteiro:</small></div>
+  <div id="story"></div>
+  <textarea id="storyIn" placeholder="Escreva o que seu personagem vai fazer agora. Ex: quero virar dono da orla, ou quero prender o chefe da milícia..."></textarea>
+  <button class="mb" id="bNarr">✍️ Mandar pro narrador</button>
+  <button class="mb alt" id="bNext">🎯 Nova missão</button>
+  <button class="mb alt" id="bCareer">🔄 Mudar de vida (carreira)</button>
+  <button class="mb alt" id="bQual">⚙️ Gráficos: <span id="qLbl"></span></button>
+  <button class="mb alt" id="bSave">💾 Salvar</button>
+  <button class="mb alt" id="bClose">Fechar</button>
+</div>
+
+<div id="sLoad" class="scr">
+  <h1>VIDA LOKA<br>RJ</h1>
+  <div class="tag">Mundo aberto • sua vida, seu roteiro</div>
+  <div id="loadbar"><i id="lb"></i></div>
+  <div id="lt" style="margin-top:8px;opacity:.7">Carregando a cidade…</div>
+</div>
+
+<div id="sMenu" class="scr hide">
+  <h1>VIDA LOKA<br>RJ</h1>
+  <div class="tag">Orla, morro, asfalto. Você escolhe quem quer ser — e a história nunca acaba.</div>
+  <button class="mb" id="bNew">NOVA VIDA</button>
+  <button class="mb alt" id="bCont">CONTINUAR</button>
+  <div style="margin-top:16px;opacity:.6;font-size:13px;text-align:center;max-width:520px">PC: WASD mover • Shift correr/acelerar • E entrar/ação • Clique atacar • Espaço freio/pular • R rádio • Tab celular<br>Celular: joystick à esquerda, arraste à direita para girar a câmera</div>
+</div>
+
+<div id="sCareer" class="scr hide">
+  <h2>Quem você quer ser?</h2>
+  <div class="grid" id="careers"></div>
+  <input id="pname" maxlength="20" placeholder="Nome do personagem" value="">
+  <h2 style="font-size:17px">Escreva o começo da sua história (opcional)</h2>
+  <textarea id="story0" placeholder="Ex: Cheguei de Montes Claros sem nada, quero subir na vida no Rio..."></textarea>
+  <button class="mb" id="bStart">COMEÇAR</button>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
